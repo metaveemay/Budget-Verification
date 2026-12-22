@@ -3,11 +3,11 @@
   const OVERLAYS = { '2117:19': 'modal', '2174:2': 'modal', '2134:71': 'pop' };
   const app = document.getElementById('app'), ovl = document.getElementById('ovl');
   let base = '36:2', stack = [];
-  const norm = (h) => decodeURIComponent((h || '').replace(/^#\/?/, '')).replace('_', ':');
+  const norm = (h) => (h || '').replace(/^#s-?/, '').replace('-', ':');
   function showBase(id, push) {
     if (!window.FRAMES[id]) return;
     base = id; app.innerHTML = FigmaRender.frameHtml(id); closeOverlay(); window.scrollTo(0, 0);
-    if (push !== false) { const h = '#/' + id; if (location.hash !== h) history.pushState(null, '', h); }
+    if (push !== false) { const h = '#s-' + id.replace(':', '-'); if (location.hash !== h) history.pushState(null, '', h); }
     document.title = window.FRAMES[id].root.n + ' · Budget Verification';
   }
   function closeOverlay() { ovl.hidden = true; ovl.innerHTML = ''; ovl.className = ''; }
