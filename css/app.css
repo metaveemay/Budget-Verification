@@ -1,0 +1,14 @@
+html,body{margin:0;background:#fdfcf8}
+body{font-family:'Sarabun',sans-serif;-webkit-font-smoothing:antialiased}
+.fframe{position:relative;overflow:hidden;margin:0 auto;flex:none}
+.fx{position:absolute;box-sizing:border-box}
+.fx.t{margin:0;font-family:'Sarabun',sans-serif}
+.fx.v svg{display:block}
+.fx.hot{cursor:pointer}
+#ovl{position:fixed;inset:0;z-index:50;overflow:auto}
+#ovl.modal{background:rgba(15,23,42,.45)}
+#ovl .wrap{position:relative;min-height:100%;display:flex;align-items:center;justify-content:center}
+#ovl .wrap>.fframe{margin:0;box-shadow:0 24px 64px rgba(0,0,0,.28)}
+#ovl.pop{background:transparent}
+#ovl.pop .wrap{display:block}
+#ovl.pop .fframe{position:absolute;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);border:1px solid #e8dfd5}

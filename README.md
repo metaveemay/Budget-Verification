@@ -1,16 +1,10 @@
-# Budget Verification — Module 2 (CAMT Navigator)
+# Budget Verification · CAMT Navigator (Figma-faithful prototype)
 
-Prototype แบบ dependency-free (HTML + vanilla JS) ที่สร้างจากไฟล์ Figma "Main (Copy)" โดยตรง: ข้อความ ตัวเลข และโครงสร้างทุกหน้าอิงตามดีไซน์
+หน้าจอทุกหน้าเรนเดอร์จากข้อมูลโหนดของไฟล์ Figma โดยตรง (ตำแหน่ง สี ฟอนต์ ขนาด มุมโค้ง เงา เหมือนฟิก) ไม่มีการปรับดีไซน์
+การเชื่อมปุ่มใช้ prototype reactions ของ Figma.
 
-## เปิดใช้งาน
-```
-python3 -m http.server 8765   # แล้วเปิด http://localhost:8765/
-node tests/smoke.js           # ทดสอบข้อมูล/การเชื่อมโยง
-```
+- `frames/*.js` — dump ของแต่ละเฟรม (20 เฟรม) จาก Figma (`tools/merge.py` รวมไฟล์)
+- `js/figma-render.js` — แปลงโหนด → DOM แบบ absolute
+- `js/app.js` — router (`#/<frameId>`), popup/modal (Return to M1, แก้ไขกรอบงบ, Urgency dropdown)
 
-## หน้าทั้งหมด (hash routes)
-`#/home` รายการคำขอ · `#/action` รายการที่ต้องดำเนินการทันที · `#/detail/p2` รายละเอียดคำขอ · `#/reduced` ตอบรับยอดปรับลด · `#/approved` สรุปอนุมัติแล้ว · `#/notifications` · `#/classify` · `#/completeness` · `#/ai` · `#/draft` · `#/draft/list` · `#/pending` · `#/meeting`
-
-## หลักการเชื่อมข้อมูล (real-time)
-state เดียว (`js/store.js`, เก็บใน localStorage) — แก้ "กรอบงบประมาณ" ด้วยปุ่ม **แก้ไขกรอบงบ** (ต้องระบุเหตุผล) แล้วยอดเกินกรอบ, %, ยอดที่ต้องตัด, แถบในกรอบ/เกินกรอบ, โหมดร่าง และโหมดประชุมอัปเดตพร้อมกัน
-กฎตัวเลข: ไม่ใช้สัญลักษณ์ ฿ — ใช้ "บาท" ต่อท้าย, ทศนิยม 2 ตำแหน่ง
+เปิดด้วย `python3 -m http.server` แล้วไปที่ `http://localhost:8000/`
