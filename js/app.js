@@ -7,7 +7,7 @@
   function showBase(id, push) {
     if (!window.FRAMES[id]) return;
     base = id; app.innerHTML = FigmaRender.frameHtml(id); closeOverlay(); window.scrollTo(0, 0);
-    if (push !== false) { const h = '#s-' + id.replace(':', '-'); if (location.hash !== h) history.pushState(null, '', h); }
+    if (push !== false) { const h = '#s-' + id.replace(':', '-'); try { if (location.hash !== h) history.pushState(null, '', h); } catch (_) { try { location.hash = h; } catch (__) {} } }
     document.title = window.FRAMES[id].root.n + ' · Budget Verification';
   }
   function closeOverlay() { ovl.hidden = true; ovl.innerHTML = ''; ovl.className = ''; }
@@ -22,8 +22,13 @@
       fr.style.left = left + 'px'; fr.style.top = top + 'px'; fr.style.position = 'fixed';
     }
   }
+  function hotAt(e) {
+    const els = document.elementsFromPoint(e.clientX, e.clientY);
+    return els.find((el) => el.classList && el.classList.contains('hot') && (ovl.hidden || ovl.contains(el)));
+  }
+  document.addEventListener('mousemove', (e) => { document.body.style.cursor = hotAt(e) ? 'pointer' : ''; });
   document.addEventListener('click', (e) => {
-    const hot = e.target.closest('.hot'); const inOvl = ovl.contains(e.target);
+    const hot = hotAt(e); const inOvl = ovl.contains(e.target);
     if (!hot) { if (!ovl.hidden && (e.target === ovl || e.target.classList.contains('wrap'))) closeOverlay(); return; }
     const go = hot.dataset.go; if (!go) return;
     if (go === 'CLOSE' || go === 'BACK') { if (inOvl) closeOverlay(); else history.back(); return; }
