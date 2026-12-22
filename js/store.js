@@ -1,76 +1,45 @@
-/* Single source of truth. Every screen reads from here, so editing the framework budget,
-   classifying a project or changing a draft number updates all pages in real time. */
+/* Single source of truth. Every screen reads from here: editing the framework budget, a draft number,
+   a decision or a classification updates all pages in real time. */
 (function (g) {
-  const KEY = 'bv-module2-state-v1';
+  const KEY = 'bv-module2-state-v2';
   let state = null; const subs = [];
   const canStore = () => { try { return typeof localStorage !== 'undefined'; } catch (e) { return false; } };
   function load() {
-    if (canStore()) { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.projects) return s; } catch (e) {} }
+    if (canStore()) { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.projects && s.campus) return s; } catch (e) {} }
     return SEED.initial();
   }
-  function save() { if (canStore()) { try { const c = U.clone(state); c.ui.modal = null; c.ui.toast = ''; localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} } }
-  function init() { state = load(); state.ui.modal = null; (state.extraCats || []).forEach((c) => { if (!SEED.CATEGORIES.find((x) => x.id === c.id)) SEED.CATEGORIES.push(c); }); }
+  function save() { if (canStore()) { try { const c = U.clone(state); c.ui.modal = null; c.ui.toast = ''; c.ui.openType = null; c.ui.catPop = false; localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} } }
+  function init() { state = load(); state.ui.modal = null; state.ui.toast = ''; }
   const get = () => state;
   function set(fn) { fn(state); save(); subs.forEach((f) => f(state)); }
   function reset() { state = SEED.initial(); save(); subs.forEach((f) => f(state)); }
   const subscribe = (f) => subs.push(f);
-
-  /* ---------- selectors ---------- */
-  const eff = (p) => (p.adjusted == null ? p.requested : p.adjusted);
-  const sum = (a, f) => a.reduce((t, x) => t + f(x), 0);
-  const cat = (id) => SEED.CATEGORIES.find((c) => c.id === id);
+  const sum = (a, f) => a.reduce((t, x, i) => t + f(x, i), 0);
+  const cat = (id) => SEED.CATS.find((c) => c.id === id);
   const byId = (id) => state.projects.find((p) => p.id === id);
-  const totals = () => {
-    const ps = state.projects;
-    const requested = sum(ps, (p) => p.requested);
-    const current = sum(ps.filter((p) => p.status !== 'hold'), eff);
-    const approved = sum(ps.filter((p) => p.status === 'approved'), eff);
-    const fw = state.framework;
-    return { requested, current, approved, fw, over: requested - fw, needCut: Math.max(0, current - fw), cutSoFar: requested - current, usedPct: fw ? (approved / fw) * 100 : 0 };
-  };
-  const counts = () => {
-    const c = { all: state.projects.length };
-    Object.keys(SEED.STATUS).forEach((k) => { c[k] = state.projects.filter((p) => p.status === k).length; });
-    return c;
-  };
-  const catCounts = (list) => {
-    const c = { all: list.length, U: 0 };
-    SEED.CATEGORIES.forEach((x) => { c[x.id] = 0; });
-    list.forEach((p) => { c[p.cat || 'U']++; });
-    return c;
-  };
-  const unread = () => state.notifications.filter((n) => !n.read).length;
 
-  /* ---------- draft engine (numbers are placeholders, never touch real data) ---------- */
-  const catBase = (cid, ps) => sum(ps.filter((p) => (p.cat || 'U') === cid && p.status !== 'hold'), (p) => p.requested);
-  function applyAdj(base, adj) {
-    if (!adj) return base;
-    if (adj.mode === 'baht') return Math.max(0, base + adj.val);
-    return Math.max(0, base * (1 + adj.val / 100));
+  /* ---------- campus figures that depend on the framework budget ---------- */
+  function totals() {
+    const c = state.campus, fw = state.framework;
+    const over = c.requested - fw;
+    return { fw, requested: c.requested, approved: c.approved, over, overPct: fw ? (c.requested / fw) * 100 : 0, usedPct: fw ? (c.approved / fw) * 100 : 0,
+      cutSoFar: c.cutSoFar, needCut: Math.max(0, over - c.cutSoFar), inFramePct: c.requested ? Math.min(100, (fw / c.requested) * 100) : 0 };
   }
-  function draftAmount(p, d) {
-    d = d || state.draft;
-    if (p.status === 'hold') return 0;
-    if (d.itemAdj[p.id]) return applyAdj(p.requested, d.itemAdj[p.id]);
-    const ca = d.catAdj[p.cat || 'U'];
-    if (!ca) return p.requested;
-    if (ca.mode === 'pct') return applyAdj(p.requested, ca);
-    const base = catBase(p.cat || 'U', state.projects);
-    return base ? p.requested * (1 + ca.val / base) : p.requested;
-  }
-  const draftTotal = (d) => sum(state.projects, (p) => draftAmount(p, d));
-  const draftByCat = (d) => SEED.CATEGORIES.map((c) => {
-    const ps = state.projects.filter((p) => p.cat === c.id && p.status !== 'hold');
-    return { c, base: sum(ps, (p) => p.requested), after: sum(ps, (p) => draftAmount(p, d)) };
-  });
-  const filtered = (opts) => {
-    const q = (opts.q || '').trim().toLowerCase();
-    return state.projects.filter((p) =>
-      (!opts.status || opts.status === 'all' || p.status === opts.status) &&
-      (!opts.cat || opts.cat === 'all' || (p.cat || 'U') === opts.cat) &&
-      (!opts.unit || opts.unit === 'all' || p.unit === opts.unit) &&
-      (!opts.urgency || opts.urgency === 'all' || p.urgency === opts.urgency) &&
-      (!q || (p.name + p.code + p.unit).toLowerCase().includes(q)));
+  const counts = () => { const c = { all: state.projects.length }; SEED.TABS.slice(1).forEach(([k]) => { c[k] = state.projects.filter((p) => p.status === k).length; }); return c; };
+  const outcomes = () => { const m = state.outcomeMap || {}; const v = Object.values(m); const a = v.filter((x) => x === 'approve').length, h = v.filter((x) => x === 'hold').length, j = v.filter((x) => x === 'adjust').length; const n = state.campus.count; return { approve: a, hold: h, adjust: j, left: Math.max(0, n - a - h - j), settled: a + h, n }; };
+  const filtered = () => {
+    const u = state.ui; const q = u.q.trim().toLowerCase();
+    return state.projects.filter((p) => (u.tab === 'all' || p.status === u.tab) && (u.unit === 'all' || p.unit.includes(u.unit)) && (u.type === 'all' || (u.type === 'U' ? !p.type : p.type === u.type)) &&
+      (u.cat === 'all' || p.cat === u.cat) && (u.sub === 'all' || p.sub === u.sub) && (u.urg === 'all' || p.urgency === u.urg) && (!q || (p.name + p.code + p.unit).toLowerCase().includes(q)));
   };
-  g.Store = { init, get, set, reset, subscribe, eff, cat, byId, totals, counts, catCounts, unread, draftAmount, draftTotal, draftByCat, applyAdj, filtered, sum };
+  const unreadCount = () => state.notifications.filter((n) => n.unread).length;
+  const unclassified = () => state.projects.filter((p) => !p.type).length;
+
+  /* ---------- draft engine (dummy numbers; never touches real data) ---------- */
+  function applyAdj(base, a) { if (!a) return base; return Math.max(0, a.mode === 'pct' ? base * (1 + a.val / 100) : base + a.val); }
+  const catBase = (c) => c.m.r69;
+  const draftRows = (adj) => SEED.CATS.map((c) => ({ c, base: catBase(c), a: (adj || state.draft.adj)[c.id], after: applyAdj(catBase(c), (adj || state.draft.adj)[c.id]) }));
+  const draftTotal = (adj) => sum(draftRows(adj), (r) => r.after);
+  const setTotal = (s) => draftTotal(s.adj);
+  g.Store = { init, get, set, reset, subscribe, cat, byId, totals, counts, outcomes, filtered, unreadCount, unclassified, applyAdj, draftRows, draftTotal, setTotal, sum };
 })(typeof window !== 'undefined' ? window : globalThis);
