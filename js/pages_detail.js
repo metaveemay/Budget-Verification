@@ -1,74 +1,195 @@
+/* รายละเอียดคำขอ (Figma 31:2040), งบประมาณที่ถูกปรับลด (2053:309 / 42:1061), ส่งคำตอบรับสำเร็จ (75:676). */
 (function (g) {
-  const { esc, baht, money, pct, signed } = U; const S = () => Store.get(); const P = g.Pages = g.Pages || {};
-  const stepper = (key, i, a, base) => {
-    const after = Store.applyAdj(base, a);
-    return `<div class="adj"><div class="seg"><button class="${a.mode === 'pct' ? 'on' : ''}" data-action="${key}Mode" data-i="${i}" data-v="pct">%</button><button class="${a.mode === 'baht' ? 'on' : ''}" data-action="${key}Mode" data-i="${i}" data-v="baht">บาท</button></div>
-<button class="btn sq" data-action="${key}Step" data-i="${i}" data-d="-1">−</button><input class="mini-in" type="number" step="${a.mode === 'pct' ? 1 : 1000}" value="${a.val}" data-change="${key}Val" data-i="${i}"><button class="btn sq" data-action="${key}Step" data-i="${i}" data-d="1">+</button>
-<span class="sm ${after < base ? 'red' : 'dim'}">→ ใหม่ ${money(after)}</span></div>`;
-  };
-  const pageHead = (p, extra) => `<div class="crumbs"><a href="#/home">รายการคำขอ</a> › ${esc(p.id === "p2" ? "Teaching Materials 2027" : p.name)}</div>`;
+  const { esc, money, baht, pct } = U;
+  const S = () => Store.get();
+  const STATUS_FULL = { pending: 'รออนุมัติ (Pending Approval)', returned: 'ตีกลับแก้ไข (Returned)', hold: 'ชะลอ (Hold)', reduced: 'ปรับลด - รอยืนยัน', approved: 'อนุมัติแล้ว (Approved)' };
+  const TYPE_FULL = { F: 'Fixed Cost (ค่าใช้จ่ายคงที่)', V: 'Variable Cost (แปรผันตามกิจกรรม)' };
+  const k = (n) => Math.round(n / 1000) + 'k บาท';
 
-  /* ---------- Detail (Teaching Materials, REQ-2569-CAMT-014) ---------- */
-  P.detail = function (route) {
-    const p = Store.byId(route.id) || Store.byId('p2'); const d = S().detail; const fw = S().framework;
-    const items = p.id === 'p2' ? SEED.lineItems : [{ n: '01', name: p.name, desc: p.unit, qty: '1 รายการ', price: p.req, total: p.req }];
-    const adjs = items.map((it, i) => d.adj[i] || { mode: 'pct', val: 0 });
-    const newTot = Store.sum(items, (it, i) => Store.applyAdj(it.total, adjs[i])); const tot = Store.sum(items, (it) => it.total);
-    const delta = newTot - tot; const dp = tot ? (delta / tot) * 100 : 0; const share = (p.req / fw) * 100;
-    const code = p.id === 'p2' ? 'REQ-2569-CAMT-014' : p.code;
-    const name = p.id === 'p2' ? 'Teaching Materials 2027' : p.name;
-    const yrs = [['2566', 780000, 760000, 97.4], ['2567', 820000, 790000, 96.3], ['2568', 850000, 610000, 71.8]];
-    const mx = 900000; const bars = yrs.map((y, i) => `<g><rect x="${40 + i * 90}" y="${130 - (y[1] / mx) * 110}" width="30" height="${(y[1] / mx) * 110}" fill="#D1C4B6"/><rect x="${72 + i * 90}" y="${130 - (y[2] / mx) * 110}" width="30" height="${(y[2] / mx) * 110}" fill="#E87722"/><text x="${72 + i * 90}" y="148" font-size="11" text-anchor="middle" fill="#5C636A">${y[0]}</text></g>`).join('');
-    const rows = items.map((it, i) => `<tr><td>${it.n}</td><td><b>${esc(it.name)}</b><div class="sm dim">${esc(it.desc)}</div></td><td>${esc(it.qty)}</td><td class="r">${money(it.price)}</td><td class="r">${money(it.total)}</td><td>${stepper('dadj', i, adjs[i], it.total)}<button class="link sm" data-action="noteOpen" data-i="${i}">${d.notes[i] ? 'มีหมายเหตุ · แก้ไข' : '+ หมายเหตุ'}</button></td></tr>${d.noteOpen === i ? `<tr><td></td><td colspan="5"><div class="notepanel"><div class="tabs">${['ขอปรับแก้', 'ขอเอกสารเพิ่ม', 'เป็นข้อสังเกต'].map((t) => `<button class="tab ${d.noteTab === t ? 'on' : ''}" data-action="noteTab" data-v="${t}">${t}</button>`).join('')}</div><textarea data-change="noteText">${esc(d.noteText)}</textarea><div class="row end"><button class="btn" data-action="noteCancel">ยกเลิก</button><button class="btn-primary" data-action="noteSave" data-i="${i}">บันทึกหมายเหตุ</button></div></div></td></tr>` : ''}`).join('');
-    const docs = [['TOR_Teaching_Materials_2569.pdf', '2.4 MB'], ['ใบเสนอราคา_3_เจ้า.pdf', '1.1 MB'], ['แผนการใช้งบประมาณ.xlsx', '320 KB']];
-    return pageHead(p) + `<div class="titlebar"><div><h1>${esc(name)}</h1> <span class="pill s-${p.status}">${p.status === 'pending' ? 'รออนุมัติ (Pending Approval)' : esc(SEED.STATUS[p.status])}</span> <span class="pill">${p.type ? esc(p.type.includes('ผันแปร') ? 'Variable Cost' : p.type) : 'ยังไม่จัดประเภท'}</span> <span class="pill">ปีงบประมาณ 2569</span>
-<div class="dim">${esc(code)} · ${baht(p.req)} · ${pct(share)} ของกรอบงบประมาณ CAMT (${(fw / 1e6).toFixed(2)} ล้านบาท)</div></div>
-<div class="row"><a class="btn" href="#/home">ย้อนกลับ</a><button class="btn-soft" data-action="detailReduce" data-id="${p.id}">ปรับลดงบประมาณ</button><button class="btn" data-action="detailHold" data-id="${p.id}">ชะลอ (Hold)</button><button class="btn" data-action="detailReturn" data-id="${p.id}">ส่งกลับแก้ไข</button><button class="btn" data-action="shareLink">แชร์ลิงก์</button><button class="btn" data-action="printPage">พิมพ์รายงาน / PDF</button></div></div>
-<div class="split4"><div>
-<div class="card pad"><h3>ข้อมูลทั่วไป</h3><div class="kv"><span>ยื่นเมื่อ</span><b>${p.date}</b><span>หน่วยงานเจ้าของคำขอ</span><b>${esc(p.unit)}</b><span>ผู้รับผิดชอบ</span><b>ผศ.ดร. นฤดล ศิลปากร</b><span>หมวดหมู่</span><b>${esc(Store.cat(p.cat).name)} › ${esc(p.sub)}</b></div>
-<div class="note">เหตุผลความจำเป็น: ต่ออายุซอฟต์แวร์ลิขสิทธิ์และจัดหาสื่อการสอนสำหรับหลักสูตรแอนิเมชัน รองรับนักศึกษา 50 คนต่อรุ่น และเพิ่มอุปกรณ์ Motion Capture สำหรับแล็บวิจัย</div></div>
-<div class="card pad"><h3>เปรียบเทียบย้อนหลัง 3 ปี (ขอ / เบิกจริง)</h3><svg viewBox="0 0 320 160" class="chart"><line x1="30" y1="130" x2="310" y2="130" stroke="#E8DFD5"/>${bars}</svg>
-<div class="sm dim">■ ยอดที่ขอ  <span class="orange">■ เบิกจริง</span> · ปี 2566 97.40% · ปี 2567 96.30% · ปี 2568 71.80% <span class="red">ส่งคืน ${baht(240000)}</span></div></div>
-<div class="card"><div class="pad"><h3>รายการค่าใช้จ่าย (Line items)</h3></div><table class="tbl"><thead><tr><th>#</th><th>รายการ</th><th>จำนวน</th><th class="r">ราคาต่อหน่วย (บาท)</th><th class="r">รวม (บาท)</th><th>ปรับยอด (ร่าง)</th></tr></thead><tbody>${rows}</tbody></table>
-<div class="split pad"><b>Grand Total</b><b>${baht(tot)}</b></div><div class="draftstrip"><b>โหมดร่าง · ยอดรวมหลังปรับ ${baht(newTot)}</b> <span class="${delta < 0 ? 'red' : ''}">${signed(delta)} บาท (${(delta > 0 ? '+' : '') + pct(dp)})</span> <span class="dim">ไม่แก้ข้อมูลจริง</span></div></div></div>
-<div><div class="card pad"><h3>เอกสารแนบ (${docs.length})</h3>${docs.map((f) => `<div class="doc"><div><b>${f[0]}</b><div class="sm dim">${f[1]}</div></div><span><button class="icon" title="เปิดในหน้าต่างใหม่" data-action="toast" data-msg="เปิดเอกสารในหน้าต่างใหม่ (ตัวอย่าง): ${f[0]}">↗</button><button class="icon" title="ดาวน์โหลด" data-action="toast" data-msg="ดาวน์โหลด ${f[0]} (ตัวอย่าง)">⬇</button></span></div>`).join('')}</div></div></div>
-<div class="card pad"><h3>ความเห็นและการตอบรับจากหน่วยงานผู้ขอ (Your Decision)</h3>
-<label class="check"><input type="radio" name="dec" ${d.decision === 'approve' ? 'checked' : ''} data-change="detailDecision" value="approve"> อนุมัติโครงการ</label><label class="check"><input type="radio" name="dec" ${d.decision === 'no' ? 'checked' : ''} data-change="detailDecision" value="no"> ไม่สามารถดำเนินการได้</label>
-<div class="row end"><a class="btn" href="#/home">ย้อนกลับ</a><button class="btn-primary" data-action="detailSubmit" data-id="${p.id}">ส่งคำตอบรับ</button></div></div>`;
-  };
+  function chart(hist) {
+    const vals = hist.flatMap((h) => [h[1], h[2]]); const top = Math.ceil(Math.max(...vals) * 1.06 / 150000) * 150000; const bot = Math.max(0, top - 450000);
+    const Y = (v) => 24 + (top - v) / (top - bot) * 108; const X = [141, 312, 483];
+    const grid = [0, 1, 2, 3].map((i) => { const v = top - i * 150000; return `<line x1="56" x2="568" y1="${24 + i * 36}" y2="${24 + i * 36}" stroke="#E8DFD5"/><text x="15" y="${28 + i * 36}" class="ax">${k(v)}</text>`; }).join('');
+    const line = (j, c) => `<polyline fill="none" stroke="${c}" stroke-width="2" points="${hist.map((h, i) => X[i] + ',' + Y(h[j])).join(' ')}"/>` + hist.map((h, i) => `<circle cx="${X[i]}" cy="${Y(h[j])}" r="4" fill="${c}" stroke="#fff" stroke-width="1.5"/><text x="${X[i] - 17}" y="${Y(h[j]) + (j === 1 ? -10 : 20)}" class="vl" fill="${j === 1 ? '#B8530A' : '#1A4D2E'}">${k(h[j])}</text>`).join('');
+    return `<svg class="hchart" viewBox="0 0 568 176" width="100%">${grid}${line(1, '#E87722')}${line(2, '#1A4D2E')}${hist.map((h, i) => `<text x="${X[i] - 19}" y="166" class="ax">ปี ${h[0]}${i === 2 ? ' (ล่าสุด)' : ''}</text>`).join('')}</svg>`;
+  }
+  function history(d) {
+    if (!d.hist) return `<div class="dsec"><p class="dk">สถิติและประวัติการเบิกจ่ายย้อนหลัง 3 ปี (FY 2566 – 2568)</p><p class="slate">ไม่พบข้อมูลปีก่อน (คำขอใหม่ปีนี้)</p></div>`;
+    return `<div class="dsec g16"><div class="row between" style="align-items:flex-start"><div class="col g4"><b>สถิติและประวัติการเบิกจ่ายย้อนหลัง 3 ปี (FY 2566 – 2568)</b><span class="t12 slate">การวิเคราะห์แนวโน้มและการบริหารจัดการงบประมาณ</span></div>
+<div class="col g4 t12 slate"><span class="row g8"><i class="lg" style="background:var(--orange)"></i>ยอดเสนอขอ (Requested)</span><span class="row g8"><i class="lg" style="background:var(--green)"></i>เบิกจ่ายจริง (Actual Spent)</span></div></div>
+${chart(d.hist)}<div class="hcols">${d.hist.map((h, i) => { const r = h[2] / h[1] * 100; const back = h[1] - h[2];
+  return `<div class="col g8"><div><b class="t12">ปี ${h[0]}${i === 2 ? ' (ล่าสุด)' : ''}</b><p class="t12 ${r < 80 ? 'red' : 'green'}">${pct(r)} เบิกจ่าย${r < 80 ? ` (ส่งคืน ${money(back)} บาท)` : ''}</p></div>
+<div class="row between"><span class="t12 slate">ยอดขอ:</span><b>${baht(h[1])}</b></div><div class="row between"><span class="t12 slate">เบิกจริง:</span><b>${baht(h[2])}</b></div></div>`; }).join('')}</div></div>`;
+  }
 
-  /* ---------- Reduced / cannot proceed (Computer Lab Upgrade) ---------- */
-  P.reduced = function () {
-    const r = S().reduced; const p = Store.byId('p1'); const items = SEED.reducedItems;
-    const base = items.map((it) => it.now); const adjs = items.map((it, i) => r.adj[i] || { mode: 'pct', val: 0 });
-    const after = base.map((b, i) => Store.applyAdj(b, adjs[i])); const total = Store.sum(after, (x) => x); const t0 = Store.sum(base, (x) => x);
-    const delta = total - t0; const dp = t0 ? (delta / t0) * 100 : 0;
-    const one = r.view === 'one'; const idx = Math.min(1, Math.max(0, r.pageIdx || 0));
-    const header = `<div class="card pad"><div class="row"><span class="pill s-reduced">-25.00% ปรับลด - รอคำยืนยัน</span><span class="dim sm">${esc(p.code)} · งบบริหารทั่วไป › งบลงทุน</span></div><h2>${esc(p.name)}</h2>
-<div class="kv"><span>งบประมาณที่ขอเดิม</span><b>${baht(1200000)}</b><span>ปรับลดเหลือ</span><b class="orange">${baht(900000)} <span class="red">(-300,000.00)</span></b></div>
-<div class="note"><b>ผศ.ดร. นิ้งโหน่ง โหน่งนิ้ง · 14 ต.ค. 2569 14:30</b><br>ปรับลดรายการจอภาพและชุดโต๊ะเก้าอี้ เนื่องจากมีครุภัณฑ์สำรองอาคาร B ใช้ทดแทนได้ ให้จัดหาเฉพาะ Workstation ตามแผนเดิม</div></div>`;
-    const rows = items.map((it, i) => `<tr><td><b>${esc(it.name)}</b><div class="sm dim">${esc(it.desc)}</div></td><td class="r">${money(it.req)}</td><td class="r">${money(it.now)}<div class="sm ${it.tone === 'cut' ? 'red' : 'green'}">${it.status}</div></td><td>${stepper('radj', i, adjs[i], it.now)}</td></tr>`).join('');
-    const cannot = r.decision === 'no';
-    return `<div class="crumbs"><a href="#/home">รายการคำขอ</a> › <a href="#/action">รายการที่ต้องดำเนินการทันที</a> › ${esc(p.name)}</div>
-<div class="titlebar"><div><h1>ตอบรับยอดปรับลดงบประมาณ</h1></div><div class="seg"><button class="${!one ? 'on' : ''}" data-action="rView" data-v="all">ภาพรวมทุกรายการ</button><button class="${one ? 'on' : ''}" data-action="rView" data-v="one">ดูทีละรายการ</button></div></div>
-${one ? `<div class="row"><button class="btn sq" data-action="rPage" data-d="-1">‹</button><b>รายการที่ ${idx + 1} จาก 2</b><button class="btn sq" data-action="rPage" data-d="1">›</button></div>` : ''}
-${one && idx === 1 ? `<div class="card pad"><h3>Student Activity Fund</h3><div class="dim">REQ-2570-CAMT-005 · ขอ ${baht(450000)} · ถูกตีกลับให้แก้ไขเอกสาร</div><a class="btn" href="#/detail/p5">ดูรายละเอียดโครงการ</a></div>` : header +
-`<div class="card"><div class="pad"><h3>รายการค่าใช้จ่ายหลังปรับลด</h3></div><table class="tbl"><thead><tr><th>รายการ</th><th class="r">ยอดที่ขอเดิม (บาท)</th><th class="r">ยอดอนุมัติใหม่ (บาท)</th><th>ปรับยอด (ร่าง)</th></tr></thead><tbody>${rows}</tbody></table>
-<div class="draftstrip"><b>ยอดรวมข้อเสนอ ${baht(total)}</b> <span class="${delta < 0 ? 'red' : ''}">${signed(delta)} บาท (${(delta > 0 ? '+' : '') + pct(dp)})</span> <span class="dim">โหมดร่าง · ไม่แก้ข้อมูลจริง</span></div></div>`}
-<div class="card pad"><h3>การตอบรับ</h3><label class="check"><input type="radio" name="rdec" ${!cannot ? 'checked' : ''} data-change="rDecision" value="approve"> ยอมรับยอดที่ปรับลด (${baht(900000)})</label><label class="check"><input type="radio" name="rdec" ${cannot ? 'checked' : ''} data-change="rDecision" value="no"> ไม่สามารถดำเนินการได้</label>
-${cannot ? `<div class="impact"><b>ระบุแนวทางดำเนินการ</b>${['ปรับลดงบประมาณอีกรอบ', 'ชะลอ (Hold / Postpone)', 'ตีกลับ (Return / Revise)'].map((a) => `<label class="check"><input type="radio" name="ract" ${r.action === a ? 'checked' : ''} data-change="rAction" value="${a}"> ${a}</label>`).join('')}
-<label>วงเงินสูงสุดที่ดำเนินการได้ (บาท)<input class="input-plain" type="number" data-change="rMax" value="${esc(r.maxAmount)}" placeholder="0.00"></label>
-<label>แม่แบบข้อความ<select data-change="rTemplate"><option value="">เลือกแม่แบบ</option><option ${r.template === 'งบไม่เพียงพอ' ? 'selected' : ''}>งบไม่เพียงพอ</option><option ${r.template === 'ขอทบทวนแผน' ? 'selected' : ''}>ขอทบทวนแผน</option></select></label>
-<label>เหตุผล<textarea maxlength="1000" data-change="rReason">${esc(r.reason)}</textarea></label><div class="dim sm right">${r.reason.length} / 1,000</div>${r.error ? `<div class="red sm">${esc(r.error)}</div>` : ''}</div>` : ''}
-<div class="row end"><a class="btn" href="#/action">ย้อนกลับ</a><button class="btn-primary" data-action="rSubmit">ส่งคำตอบรับ</button></div></div>`;
-  };
+  function adjRow(p, i, l) {
+    const a = (p.adj || [])[i] || { mode: '%', v: 0 }; const nv = Details.lineNew(l, a); const noteOpen = S().ui.noteOpen === p.id + ':' + i; const note = (p.notes || [])[i];
+    return `<div class="adj"><span class="slate">ปรับยอด (ร่าง)</span><span class="seg2"><button class="${a.mode === '%' ? 'on' : ''}" data-action="adjMode" data-id="${p.id}" data-i="${i}" data-v="%">%</button><button class="${a.mode === 'บาท' ? 'on' : ''}" data-action="adjMode" data-id="${p.id}" data-i="${i}" data-v="บาท">บาท</button></span>
+<button class="stp" data-action="adjStep" data-id="${p.id}" data-i="${i}" data-v="-1">−</button><input class="adjv ${a.v ? 'on' : ''}" id="adj-${p.id}-${i}" data-change="adjInput" data-id="${p.id}" data-i="${i}" inputmode="decimal" value="${(a.v > 0 ? '+' : '') + (a.mode === '%' ? (a.v || 0).toFixed(2) + '%' : money(a.v || 0))}" title="พิมพ์ยอดปรับ เช่น -50000 (ลด) หรือ 50000 (เพิ่ม) แล้วกด Enter"><button class="stp" data-action="adjStep" data-id="${p.id}" data-i="${i}" data-v="1">+</button>
+<span class="slate">→ ใหม่</span><b class="${nv < l.total ? 'orange-d' : nv > l.total ? 'green' : ''}">${baht(nv)}</b><span class="flex1"></span><button class="lnk" data-action="noteToggle" data-id="${p.id}" data-i="${i}">${note ? 'หมายเหตุ' : '+ หมายเหตุ'}</button></div>
+${note && !noteOpen ? `<div class="note-saved"><b>${esc(note.tag)}</b> · ${esc(note.text)}</div>` : ''}
+${noteOpen ? `<div class="note-ed"><div class="row g8"><b class="t12">หมายเหตุรายการนี้</b>${['ขอปรับแก้', 'ขอเอกสารเพิ่ม', 'เป็นข้อสังเกต'].map((t) => `<button class="chip ${(S().ui.noteTag || 'ขอปรับแก้') === t ? 'on' : ''}" data-action="noteTag" data-v="${t}">${t}</button>`).join('')}</div>
+<textarea id="noteText" data-input="noteText" placeholder="ระบุเหตุผลการปรับ">${esc(S().ui.noteText != null ? S().ui.noteText : (note ? note.text : ''))}</textarea>
+<div class="row g8"><span class="t12 slate flex1">จะแนบไปกับการส่งกลับแก้ไขให้หน่วยงานอัตโนมัติ</span><button class="btn-sm" data-action="noteToggle" data-id="${p.id}" data-i="${i}">ยกเลิก</button><button class="btn-sm fill" data-action="noteSave" data-id="${p.id}" data-i="${i}">บันทึกหมายเหตุ</button></div></div>` : ''}`;
+  }
 
-  /* ---------- Approved summary ---------- */
-  P.approved = function () {
-    const steps = ['กองคลังและการเงิน', 'หน่วยพัสดุและจัดซื้อจัดจ้าง', 'เจ้าของโครงการ', 'คณะกรรมการพิจารณางบประมาณ'];
-    return `<div class="crumbs"><a href="#/home">รายการคำขอ</a> › สรุปโครงการ</div><div class="card pad center"><div class="okcirc">✓</div><h1>สรุปโครงการ อนุมัติแล้ว</h1><div class="dim">CAMT-IT-01 / REQ-2569-CAMT-001 · Computer Lab Upgrade</div><p><b>ส่งคำตอบรับและยืนยันการจัดสรรงบประมาณสำเร็จ</b></p>
-<div class="kpis3"><div class="card kpi"><small>วงเงินอนุมัติสุทธิ</small><div class="big">${money(900000)} <span>บาท</span></div></div><div class="card kpi"><small>รหัสอ้างอิงโมดูล 3</small><div class="big sm2">M3-CAMT-2569-0842</div></div><div class="card kpi"><small>วันที่ยืนยัน</small><div class="big sm2">14 ต.ค. 2569, 14:45 น.</div></div></div>
-<h3>ส่งต่อข้อมูลไปยังหน่วยงานที่เกี่ยวข้อง (4/4 ขั้นตอน)</h3><div class="steps4">${steps.map((s, i) => `<div class="card pad"><span class="okcirc sm">✓</span><div><b>${i + 1}. ${s}</b><div class="sm green">ส่งต่อสำเร็จ</div></div></div>`).join('')}</div>
-<div class="row"><a class="btn-primary" href="#/approved" data-action="toast" data-msg="เปิดเอกสารฉบับทางการในโมดูล 3 (ตัวอย่าง)">เปิดดูรายละเอียดเอกสารฉบับทางการในโมดูล 3</a><a class="btn" href="#/home">กลับสู่หน้ารายการคำขอ</a></div></div>`;
-  };
+  /* Your Decision (Figma 2053:309 / 42:1061): selectable during the presentation for every undecided request */
+  const DECIDED = ['approved', 'hold'];
+  const REASONS = ['งบประมาณที่ได้รับไม่เพียงพอต่อการจัดซื้อครุภัณฑ์ขั้นต่ำที่จำเป็น', 'ราคาตลาดปัจจุบันสูงกว่าที่ประมาณการไว้', 'กระทบต่อคุณภาพการเรียนการสอนหรือผลลัพธ์ของโครงการ', 'มีภาระผูกพันตามสัญญา/ข้อกำหนดที่ไม่สามารถลดได้', 'ขอเลื่อนดำเนินการไปปีงบประมาณถัดไป'];
+  function decision(p) {
+    if (DECIDED.includes(p.status)) return '';
+    const dc = (S().ui.dec || {})[p.id] || {}; const amt = p.approved != null ? p.approved : p.req; const r = dc.choice;
+    const acts = [['reduce', 'ปรับลดงบประมาณอีกรอบ'], ['hold', 'ชะลอ (Hold / Postpone)'], ['return', 'ตีกลับ (Return / Revise)']];
+    return `<div class="card2 pad24 col g12"><div class="row between"><b class="t16">ความเห็นและการตอบรับจากหน่วยงานผู้ขอ (Your Decision)</b><span class="t12 slate">* จำเป็นต้องเลือก</span></div>
+<p class="t12 slate">ขั้นตอนถัดไป: อนุมัติ → ผู้ตรวจสอบยืนยัน → ส่งต่อโมดูล 3 (นำเข้า Excel จับคู่รหัส Smart Office) | ไม่สามารถดำเนินการ → ส่งกลับคณะกรรมการพิจารณา</p>
+<button class="radio sel ${r === 'accept' ? 'on' : ''}" data-action="decPick" data-id="${p.id}" data-v="accept"><i></i><div><b>อนุมัติโครงการ (ดำเนินการด้วยงบประมาณนี้)</b><p class="t12 slate">หน่วยงานสามารถบริหารจัดการและดำเนินโครงการให้บรรลุเป้าหมายตามวัตถุประสงค์ด้วยงบประมาณ ${baht(amt)} ได้ตามแผนที่ปรับปรุง</p></div></button>
+${r === 'cannot' ? `<div class="dec-card"><button class="dec-head" data-action="decPick" data-id="${p.id}" data-v="cannot"><span class="rdo on"></span><div class="col g2"><b>ไม่สามารถดำเนินการได้ (Cannot Proceed / ขอทบทวนวงเงิน)</b><span class="slate">งบประมาณที่ได้รับจัดสรรไม่เพียงพอต่อการบรรลุวัตถุประสงค์ หรือจำเป็นต้องขอทบทวนวงเงินขั้นต่ำเพื่อรักษาระดับคุณภาพ</span></div></button>
+<div class="dec-body"><div class="col g8"><b class="t13">แนวทางที่ขอเสนอแนะต่อคณะกรรมการ (Request Action):</b><div class="row g12">${acts.map(([k, l]) => `<button class="opt ${(dc.action || 'reduce') === k ? 'on' : ''}" data-action="decSet" data-id="${p.id}" data-k="action" data-v="${k}"><span class="rdo ${(dc.action || 'reduce') === k ? 'on' : ''}"></span>${l}</button>`).join('')}</div></div>
+${(dc.action || 'reduce') === 'reduce' ? `<div class="col g6"><b class="t13">วงเงินสูงสุดที่ต้องการ (ถ้ามี)</b><input id="decMax" class="fld" data-input="decMax" data-id="${p.id}" inputmode="decimal" value="${esc(dc.max || '')}" placeholder="เช่น 1,000,000.00 (ระบุจำนวนเงินเป็นบาท)">
+<span class="t12 slate">${p.id === 'p1' ? 'ระบุจำนวนเงินที่ประเมินว่าสามารถจัดซื้อเครื่อง Workstation พร้อมจอภาพที่จำเป็นได้ครบถ้วน' : 'ระบุจำนวนเงินที่ประเมินว่าสามารถดำเนินโครงการได้ครบถ้วนตามวัตถุประสงค์'}</span></div>` : ''}
+<div class="col g6"><b class="t13 row g6"><img src="assets/tag.svg" alt="">เลือกหัวข้อเหตุผลที่พบบ่อย (Quick Select Common Reasons / Template)</b>
+<label class="fsel"><select data-change="decTpl" data-id="${p.id}"><option value="">-- กรุณาเลือกเหตุผลมาตรฐานที่สอดคล้องกับสถานการณ์ --</option>${REASONS.map((x) => `<option ${dc.tpl === x ? 'selected' : ''}>${x}</option>`).join('')}</select><img src="assets/chevron-down-16.svg" alt=""></label></div>
+<div class="col g6"><div class="row between"><b class="t13">ระบุเหตุผลความจำเป็นและความคิดเห็น (Reason &amp; Comments) *</b><span class="t12 slate">${(dc.reason || '').length.toLocaleString()} / 1,000 ตัวอักษร</span></div>
+<textarea id="decReason" class="fld ta" data-input="decReason" data-id="${p.id}" maxlength="1000" placeholder="ระบุเหตุผลความจำเป็น ผลกระทบ หรือข้อเสนอแนะต่อคณะกรรมการ...">${esc(dc.reason || '')}</textarea></div></div></div>`
+: `<button class="radio sel" data-action="decPick" data-id="${p.id}" data-v="cannot"><i></i><div><b>ไม่สามารถดำเนินการได้ (Cannot Proceed / ขอทบทวนวงเงิน)</b><p class="t12 slate">งบประมาณที่ได้รับจัดสรรไม่เพียงพอต่อการบรรลุวัตถุประสงค์ หรือจำเป็นต้องขอทบทวนวงเงินขั้นต่ำเพื่อรักษาระดับคุณภาพ</p></div></button>`}
+${dc.err ? `<p class="t12 red">${esc(dc.err)}</p>` : ''}
+<div class="row" style="justify-content:flex-end"><button class="mbtn fill" data-action="decSubmit" data-id="${p.id}" data-amt="${amt}" ${r ? '' : 'disabled'}>➤ ส่งคำตอบรับ</button></div></div>`;
+  }
+
+  /* Line-Item Breakdown for an M1 resubmission (same table as Figma "งบประมาณที่ถูกปรับลด"): เสนอขอ = before, ปรับลดแล้ว = after */
+  function revTable(p, d) {
+    const r = p.revision; const after = d.lines; const n = Math.max(r.before.length, after.length);
+    const rows = []; for (let i = 0; i < n; i++) { const b0 = r.before[i], a0 = after[i]; rows.push({ name: (a0 || b0).name, desc: a0 ? a0.desc : b0.desc, bdesc: b0 && a0 && b0.desc !== a0.desc ? b0.desc : '', bt: b0 ? b0.total : 0, at: a0 ? a0.total : 0 }); }
+    const bt = rows.reduce((t, x) => t + x.bt, 0), at = rows.reduce((t, x) => t + x.at, 0), df = at - bt;
+    const tag = (x) => { const dd = x.at - x.bt; return x.bt === 0 ? `<span class="rtag gr">รายการใหม่ +${money(x.at)}</span>` : x.at === 0 ? `<span class="rtag red">ตัดงบ ${money(dd)}</span>` : dd < 0 ? `<span class="rtag or">${money(dd)} (${pct(dd / x.bt * 100)})</span>` : dd > 0 ? `<span class="rtag gr">+${money(dd)} (+${pct(dd / x.bt * 100)})</span>` : '<span class="rtag gr">คงเดิม 100.00%</span>'; };
+    const html = `<div class="row between"><b class="t16">รายละเอียดการปรับเปลี่ยนรายข้อ (Line-Item Breakdown)</b><span class="t12 slate">${rows.length} รายการ</span></div>
+<div class="rtbl"><div class="rh"><span class="flex1">รายการพัสดุ / ค่าใช้จ่าย</span><span class="w112 r">เสนอขอ</span><span class="w112 r">ปรับลดแล้ว</span><span class="w160 r">สถานะการปรับ</span></div>
+${rows.map((x) => `<div class="rr"><div class="flex1 col g4"><b>${esc(x.name)}</b><span class="t12 slate">${esc(x.desc)}${x.bdesc ? ` <s>(เดิม: ${esc(x.bdesc)})</s>` : ''}</span></div><span class="w112 r slate">${money(x.bt)}</span><b class="w112 r">${x.at ? money(x.at) : '0'}</b><span class="w160 r">${tag(x)}</span></div>`).join('')}
+<div class="rr tot"><b class="flex1">ยอดรวมสุทธิ (Total Allocated)</b><span class="w112 r">${money(bt)}</span><b class="w112 r big2">${money(at)}</b><b class="w160 r">${df > 0 ? '+' : ''}${money(df)} (${df > 0 ? '+' : ''}${pct(bt ? df / bt * 100 : 0)})</b></div></div>`;
+    return { html, bt, at, df, n: rows.length };
+  }
+
+  /* Detail page: what the unit changed after being returned */
+  function revision(p, d) {
+    const r = p.revision; if (!r) return '';
+    return `<div class="card2 pad24 col g16 revcard"><div class="row between"><div class="row g12"><span class="stag st-revised"><i></i>หน่วยงานแก้ไขส่งกลับแล้ว - รอตรวจสอบ</span><span class="t12 slate">${esc(r.at)}</span></div></div>
+<p class="t12 slate">ข้อความที่ส่งไป M1 (${esc(r.sentAt)}): “${esc(r.sentMsg)}”</p><blockquote class="quote">“${esc(r.note)}” — ${esc(r.by)}</blockquote>
+${revTable(p, d).html}</div>`;
+  }
+
+  /* ส่งกลับ M1 อีกรอบ (modal): per line — ลด/เพิ่มเท่าไหร่ + โน้ตว่าอยากให้แก้อะไร */
+  function againModal(m) {
+    const p = Store.byId(m.id); const d = Details.get(p); const adj = p.adj || []; const notes = m.notes || [];
+    const now = d.lines.map((l, i) => Details.lineNew(l, adj[i])); const tot = now.reduce((a, b) => a + b, 0); const df = tot - p.req;
+    const ctl = (l, i) => { const a = adj[i] || { mode: 'บาท', v: 0 }; const nv = now[i];
+      return `<div class="adj"><span class="slate">ลด/เพิ่ม</span><span class="seg2"><button class="${a.mode === '%' ? 'on' : ''}" data-action="adjMode" data-id="${p.id}" data-i="${i}" data-v="%">%</button><button class="${a.mode === 'บาท' ? 'on' : ''}" data-action="adjMode" data-id="${p.id}" data-i="${i}" data-v="บาท">บาท</button></span>
+<button class="stp" data-action="adjStep" data-id="${p.id}" data-i="${i}" data-v="-1">−</button><input class="adjv ${a.v ? 'on' : ''}" id="ag-${p.id}-${i}" data-change="adjInput" data-id="${p.id}" data-i="${i}" inputmode="decimal" value="${(a.v > 0 ? '+' : '') + (a.mode === '%' ? (a.v || 0).toFixed(2) + '%' : money(a.v || 0))}"><button class="stp" data-action="adjStep" data-id="${p.id}" data-i="${i}" data-v="1">+</button>
+<span class="slate">→ เป้าหมาย</span><b class="${nv < l.total ? 'orange-d' : nv > l.total ? 'green' : ''}">${baht(nv)}</b></div>`; };
+    return `<div class="modal m1 again-m" role="dialog" aria-modal="true">
+<div class="m1-h"><p class="t">↩ ส่งกลับ M1 อีกรอบ (รอบที่ ${(p.m1Round || 1) + 1})</p><p class="s">${esc(p.name)} • ${esc(p.code)} — โน้ตบอกหน่วยงานว่าอยากให้แก้อะไร และลด/เพิ่มเท่าไหร่ในแต่ละรายการ</p></div>
+<div class="m1-b">${d.lines.map((l, i) => `<div class="again-l col g8"><div class="row between"><b>${esc(l.name)}</b><span class="slate t12">ยอดปัจจุบัน ${baht(l.total)}</span></div>${ctl(l, i)}
+<input class="fld" id="agn-${i}" data-input="againNote" data-i="${i}" value="${esc(notes[i] || '')}" placeholder="อยากให้แก้อะไรในรายการนี้ เช่น ลดจำนวนกล้องเหลือ 6 ตัว / แนบใบเสนอราคาใหม่"></div>`).join('')}
+<div class="row between again-t"><b>ยอดเป้าหมายรวม</b><div><b class="big2">${baht(tot)}</b> ${df ? `<b class="${df < 0 ? 'red' : 'green'}">${df > 0 ? '+' : ''}${money(df)} บาท</b>` : '<span class="slate">(ยังไม่ปรับยอด)</span>'}</div></div>
+<p class="m1-k">ข้อความเพิ่มเติมถึงฝ่ายแผนงาน</p><textarea id="m1AgainMsg" class="m1-msg" data-input="m1AgainMsg" placeholder="เช่น กรุณาส่งกลับภายในวันที่ 20 ต.ค. พร้อมเอกสารประกอบ">${esc(m.msg || '')}</textarea>
+${m.err ? `<p class="t12 red">${esc(m.err)}</p>` : ''}</div>
+<div class="m1-f"><button class="mbtn" data-action="closeModal">ยกเลิก</button><button class="mbtn fill" data-action="sendM1Again">↩ ส่งกลับ M1 อีกรอบ</button></div></div>`;
+  }
+  g.Modals = Object.assign(g.Modals || {}, { again: againModal });
+
+  /* คำขอที่หน่วยงานแก้ไขส่งกลับจาก M1 — same layout as "งบประมาณที่ถูกปรับลด" (Figma 2053:309) */
+  function revised(route) {
+    const p = Store.byId(route.id); if (!p || !p.revision) return detail(route);
+    const d = Details.get(p); const r = p.revision; const after = d.lines; const T = revTable(p, d); const bt = T.bt, at = p.req, df = at - bt;
+    const list = S().projects.filter((x) => x.revision && !DECIDED.includes(x.status)); const pos = list.findIndex((x) => x.id === p.id);
+    const nav = (o) => list[pos + o] ? `#/revised/${list[pos + o].id}` : '';
+    const sg = (v) => (v > 0 ? '+' : '') + money(v);
+    return `<div class="row g8 t12" style="margin-bottom:16px"><img src="assets/crumb-list.svg" alt=""><a class="slate" href="#/home">รายการคำขอ</a><img src="assets/crumb-chevron-7.svg" alt=""><a class="slate" href="#/detail/${p.id}">${esc(p.code)}</a><img src="assets/crumb-chevron-7.svg" alt=""><span>คำขอที่หน่วยงานแก้ไขส่งกลับ</span></div>
+<div class="card2 pad30 col g16"><div class="row between"><div class="seg" style="width:auto"><button class="on">ดูทีละรายการ</button><a href="#/action" class="segl">ภาพรวมทุกรายการ</a></div>
+<div class="row g8 t12 slate">รายการที่ ${pos + 1} จาก ${list.length || 1}<a class="pgb ${nav(-1) ? '' : 'dis'}" href="${nav(-1) || 'javascript:void 0'}">‹</a><a class="pgb ${nav(1) ? '' : 'dis'}" href="${nav(1) || 'javascript:void 0'}">›</a></div></div>
+<div class="row between"><div class="row g12"><span class="stag st-revised"><i></i>แก้ไขแล้ว - รอคำยืนยัน</span><span class="slate">${df > 0 ? '+' : ''}${pct(bt ? df / bt * 100 : 0)}</span></div></div>
+<h1 class="h1" style="font-size:26px">คำขอที่หน่วยงานแก้ไขส่งกลับ</h1>
+<p class="slate">โครงการ ${esc(p.name)}${d.subtitle ? ` (${esc(d.subtitle)})` : ''} • รหัสคำขอ ${esc(p.code)} • ประจำปีงบประมาณ 2569</p>
+<p class="t12 slate">แก้ไขโดย ${esc(r.by)} · ส่งกลับไป M1 เมื่อ ${esc(r.sentAt)} · ข้อความที่ส่งไป: “${esc(r.sentMsg)}”</p>
+<div class="two bord"><div class="col g4"><span class="t12 b slate">ยอดเดิมก่อนแก้ไข (BEFORE)</span><div><s class="big slate">${money(bt)}</s> <span class="slate">บาท</span></div><span class="t12 slate">${r.before.length} หมวดรายการย่อย</span></div>
+<div class="col g4"><span class="t12 b slate">ยอดหลังหน่วยงานแก้ไข</span><div><b class="big">${money(at)}</b> <span class="slate">บาท</span> <b class="${df < 0 ? 'red' : 'green'}">${sg(df)} บาท</b></div><span class="t12 slate">${after.length} หมวดรายการย่อย</span></div></div>
+<div class="row between"><div class="row g12"><span class="av">${esc(d.owner.replace(/^(?:[^\s.]+\.)+\s*/, '').slice(0, 1))}</span><div class="col"><b>${esc(d.owner)}</b><span class="t12 slate">${esc(r.by)}</span></div></div><span class="t12 slate">${esc(r.at)}</span></div>
+<blockquote class="quote">“${esc(r.note)}”</blockquote>
+${r.docsAdded && r.docsAdded.length ? `<p class="t12 slate">เอกสารที่แนบเพิ่ม: ${r.docsAdded.map(esc).join(', ')}</p>` : ''}
+${T.html}
+${decision(Object.assign({}, p, { approved: at }))}
+<div class="dfoot" style="border-top:1px solid var(--line);padding-top:16px"><a class="mbtn" href="#/detail/${p.id}">ย้อนกลับ</a></div></div>`;
+  }
+
+  function detail(route) {
+    const p = Store.byId(route.id) || Store.byId('p2'); const d = Details.get(p);
+    const lines = d.lines; const adj = p.adj || []; const newTotal = lines.reduce((t, l, i) => t + Details.lineNew(l, adj[i]), 0); const diff = newTotal - p.req;
+    const ret = p.status === 'returned' && p.returnMsg;
+    return `<div class="dtop"><div class="row g8 t12"><img src="assets/crumb-list.svg" alt=""><a class="slate" href="#/home">รายการคำขอ</a><img src="assets/crumb-chevron-7.svg" alt=""><span>${esc(p.code)}</span></div>
+<div class="row g8"><a class="btn-o" href="#/home"><img src="assets/back.svg" alt="">ย้อนกลับ</a>
+<button class="btn-o" data-action="shareLink"><img src="assets/share.svg" alt="">แชร์ลิงก์</button><button class="btn-o fill" data-action="printPage"><img src="assets/print.svg" alt="">พิมพ์รายงาน / PDF</button></div></div>
+<div class="dhead"><div class="col g12 flex1"><div class="row g16 wrap t12"><span class="slate md">${esc(p.code)}</span><span class="stag st-${p.status}"><i></i>${STATUS_FULL[p.status]}</span><span class="slate">${p.type ? TYPE_FULL[p.type] : 'ยังไม่จัดประเภทค่าใช้จ่าย'}</span><span class="slate">ปีงบประมาณ 2569</span></div>
+<h1 class="h1">${esc(p.name)}${d.subtitle ? ` (${esc(d.subtitle)})` : ''}</h1><div class="row g8 slate"><img src="assets/building.svg" alt=""><span>${esc(d.unitLine)}</span></div></div>
+<div class="col g4" style="align-items:flex-end"><span class="t12 slate">ยอดงบประมาณเสนอขอ</span><div class="row g6" style="align-items:baseline"><b class="big">${money(p.req)}</b><span class="slate sb">บาท</span></div><span class="t12 slate r" style="width:240px">${pct(p.req / S().framework * 100)} ของกรอบงบประมาณ CAMT (${(S().framework / 1e6).toFixed(2)} ล้านบาท)</span></div></div>
+${ret ? `<div class="retbox"><b>ส่งกลับแก้ไขแล้ว${p.m1Round > 1 ? ` (รอบที่ ${p.m1Round})` : ''} — รอหน่วยงานแก้ไข</b><p>${esc(p.returnMsg)}</p>${p.m1Targets ? `<div class="col g4 t12">${d.lines.map((l, i) => `<div>• <b>${esc(l.name)}</b>: ${money(l.total)} → <b>${money(p.m1Targets[i])}</b>${p.m1Targets[i] !== l.total ? ` (${p.m1Targets[i] > l.total ? '+' : ''}${money(p.m1Targets[i] - l.total)})` : ''}${(p.m1Notes || [])[i] ? ` — ${esc(p.m1Notes[i])}` : ''}</div>`).join('')}<div>ยอดเป้าหมายรวม <b>${money(p.m1Targets.reduce((a, b) => a + b, 0))}</b> บาท</div></div>` : ''}<button class="btn-sm" data-action="simResubmit" data-id="${p.id}">จำลอง: หน่วยงานแก้ไขและส่งกลับมา</button></div>` : ''}
+${revision(p, d)}
+<div class="dgrid"><div class="col g24 minw0">
+<div class="card2"><div class="ch"><span class="row g8"><img src="assets/info.svg" alt=""><b class="t16">ข้อมูลทั่วไปของคำขอโครงการ</b></span><span class="t12 slate">ยื่นเมื่อ ${esc(d.submitted)}</span></div>
+<div class="two"><div class="col g4"><span class="t12 b slate">หน่วยงานเจ้าของคำขอ</span><b>${esc(d.unitFull)}</b><span class="t12 slate">ผู้รับผิดชอบ: ${esc(d.owner)}</span></div>
+<div class="col g4"><span class="t12 b slate">หมวดหมู่งบประมาณหลัก</span><b>${esc(Store.cat(p.cat).name)}${p.sub ? ' › ' + esc(p.sub) : ''}</b><span class="t12 slate">${esc(d.catDesc)}</span></div></div>
+<div class="dsec"><p class="dk">วัตถุประสงค์และความจำเป็น (Strategic Justification)</p><p class="slate">${esc(d.why)}</p></div>${history(d)}</div>
+<div class="card2"><div class="ch"><b class="t16">ตารางรายการค่าใช้จ่ายแจกแจง (Line-Item Breakdown)</b><span class="t12 slate">${lines.length} รายการย่อย</span></div>
+<div class="li-h"><span style="width:24px">#</span><span class="flex1">รายละเอียดรายการ / พัสดุ</span><span class="w64 r">จำนวน</span><span class="w96 r">ราคาต่อหน่วย</span><span class="w112 r">รวมยอดเงิน (บาท)</span></div>
+${lines.map((l, i) => `<div class="li"><div class="row" style="align-items:flex-start"><span class="slate" style="width:24px">${String(i + 1).padStart(2, '0')}</span><div class="flex1 col g4"><b>${esc(l.name)}</b><span class="t12 slate">${esc(l.desc)}</span></div>
+<span class="w64 r">${esc(l.qty)}</span><span class="w96 r">${l.price != null ? money(l.price) : ''}</span><b class="w112 r">${money(l.total)}</b></div>${adjRow(p, i, l)}</div>`).join('')}
+<div class="li-tot"><span class="flex1 r">รวมงบประมาณที่ขอรับการจัดสรรทั้งสิ้น (Grand Total)</span><b>${baht(p.req)}</b></div>
+<div class="li-draft"><span class="orange-d sb">โหมดร่าง - ยอดรวมหลังปรับ</span><span class="flex1"></span>${diff ? `<span class="${diff < 0 ? 'red' : 'green'}">${diff > 0 ? '+' : ''}${money(diff)} บาท (${diff > 0 ? '+' : ''}${pct(diff / p.req * 100)})</span>` : '<span class="slate">ยังไม่ปรับ</span>'}<b>${baht(newTotal)}</b><span class="t12 slate">ไม่แก้ข้อมูลจริง</span></div>
+<div class="li-foot t12 slate"><span>* ราคารวมภาษีมูลค่าเพิ่ม (VAT 7.00%) และค่าบำรุงรักษาซอฟต์แวร์รายปีแล้ว</span><span>เกณฑ์อ้างอิง: บัญชีราคากลางพาณิชย์</span></div></div></div>
+<div class="col g24"><div class="card2"><div class="ch"><span class="row g8"><img src="assets/clip.svg" alt=""><b class="t16">เอกสารประกอบคำขอ (Attached Documents)</b></span><span class="t12 slate nowrap">${d.docs.length} ฉบับ (ตรวจสอบแล้ว)</span></div>
+${d.docs.map((x, i) => `<div class="doc ${i === 0 ? 'on' : ''}"><img src="assets/file-${x[0]}.svg" alt=""><div class="col flex1 minw0"><b>${esc(x[1])}</b><span class="t12 slate">${esc(x[2])}</span></div><button data-action="openDoc" data-v="${esc(x[1])}"><img src="assets/open-new.svg" alt="เปิด"></button><button data-action="openDoc" data-v="${esc(x[1])}"><img src="assets/download.svg" alt="ดาวน์โหลด"></button></div>`).join('')}</div></div></div>
+${decision(p)}
+<div class="dfoot"><a class="mbtn" href="#/home">ย้อนกลับ</a></div>`;
+  }
+
+  function reduced(route) {
+    const p = Store.byId(route.id) || Store.byId('p1'); const d = Details.get(p); const lines = d.lines; const adj = p.adj || [];
+    const now = lines.map((l, i) => Details.lineNew(l, adj[i])); const tot = now.reduce((a, b) => a + b, 0); const cut = tot - p.req;
+    const list = S().projects.filter((x) => x.status === 'reduced'); const pos = list.findIndex((x) => x.id === p.id);
+    const nav = (o) => list[pos + o] ? `#/reduced/${list[pos + o].id}` : '';
+    const c = d.committee || { who: 'คณะกรรมการจัดสรรงบประมาณ CAMT', role: 'มติที่ประชุม', at: p.date + ' • ' + p.time, note: '“ปรับลดตามรายการที่ระบุในตารางด้านล่าง เพื่อให้อยู่ในกรอบงบประมาณประจำปี 2569”', summary: 'ปรับลดตามมติที่ประชุม' };
+    return `<div class="row g8 t12" style="margin-bottom:16px"><img src="assets/crumb-list.svg" alt=""><a class="slate" href="#/home">รายการคำขอ</a><img src="assets/crumb-chevron-7.svg" alt=""><a class="slate" href="#/detail/${p.id}">${esc(p.code)}</a><img src="assets/crumb-chevron-7.svg" alt=""><span>ยืนยันการปรับลดงบประมาณ</span></div>
+<div class="card2 pad30 col g16"><div class="row between"><div class="seg" style="width:auto"><button class="on">ดูทีละรายการ</button><a href="#/action" class="segl">ภาพรวมทุกรายการ</a></div>
+<div class="row g8 t12 slate">รายการที่ ${pos + 1} จาก ${list.length || 1}<a class="pgb ${nav(-1) ? '' : 'dis'}" href="${nav(-1) || 'javascript:void 0'}">‹</a><a class="pgb ${nav(1) ? '' : 'dis'}" href="${nav(1) || 'javascript:void 0'}">›</a></div></div>
+<div class="row g12"><span class="stag st-reduced"><i></i>${p.status === 'reduced' ? 'ปรับลด - รอคำยืนยัน' : STATUS_FULL[p.status]}</span><span class="slate">${pct(cut / p.req * 100)}</span></div>
+<h1 class="h1" style="font-size:26px">งบประมาณที่ถูกปรับลด</h1>
+<p class="slate">โครงการ ${esc(p.name)}${d.subtitle ? ` (${esc(d.subtitle)})` : ''} • รหัสคำขอ ${esc(p.code)} • ประจำปีงบประมาณ 2569</p>
+<p class="t12 slate">ปรับลดโดย คณะกรรมการจัดสรรงบประมาณ CAMT · เข้าถึงหน้านี้จากเมนู รายการคำขอ › รายการที่ต้องดำเนินการ</p>
+<div class="two bord"><div class="col g4"><span class="t12 b slate">ยอดที่เสนอขอ (REQUESTED)</span><div><s class="big slate">${money(p.req)}</s> <span class="slate">บาท</span></div><span class="t12 slate">${lines.length} หมวดรายการย่อย</span></div>
+<div class="col g4"><span class="t12 b slate">ยอดที่ปรับลด</span><div><b class="big">${money(tot)}</b> <span class="slate">บาท</span> <b class="red">${money(cut)} บาท</b></div><span class="t12 slate">${esc(c.summary)}</span></div></div>
+<div class="row between"><div class="row g12"><span class="av">${esc(c.who.replace(/^(?:[^\s.]+\.)+\s*/, '').slice(0, 1))}</span><div class="col"><b>${esc(c.who)}</b><span class="t12 slate">${esc(c.role)}</span></div></div><span class="t12 slate">${esc(c.at)}</span></div>
+<blockquote class="quote">${esc(c.note)}</blockquote>
+<div class="row between"><b class="t16">รายละเอียดการปรับเปลี่ยนรายข้อ (Line-Item Breakdown)</b><span class="t12 slate">${lines.length} รายการ</span></div>
+<div class="rtbl"><div class="rh"><span class="flex1">รายการพัสดุ / ค่าใช้จ่าย</span><span class="w112 r">เสนอขอ</span><span class="w112 r">ปรับลดแล้ว</span><span class="w160 r">สถานะการปรับ</span></div>
+${lines.map((l, i) => { const n = now[i]; const dd = n - l.total; const tag = n === 0 ? `<span class="rtag red">ตัดงบ ${money(dd)}</span>` : dd < 0 ? `<span class="rtag or">${money(dd)} (${pct(dd / l.total * 100)})</span>` : dd > 0 ? `<span class="rtag gr">+${money(dd)} (+${pct(dd / l.total * 100)})</span>` : '<span class="rtag gr">คงเดิม 100.00%</span>';
+  return `<div class="rr"><div class="flex1 col g4"><b>${esc(l.name)}</b><span class="t12 slate">${esc(l.desc)}</span></div><span class="w112 r slate">${money(l.total)}</span><b class="w112 r">${n ? money(n) : '0'}</b><span class="w160 r">${tag}</span></div>`; }).join('')}
+<div class="rr tot"><b class="flex1">ยอดรวมสุทธิ (Total Allocated)</b><span class="w112 r">${money(p.req)}</span><b class="w112 r big2">${money(tot)}</b><b class="w160 r">${cut > 0 ? '+' : ''}${money(cut)} (${cut > 0 ? '+' : ''}${pct(cut / p.req * 100)})</b></div></div>
+${decision(Object.assign({}, p, { approved: tot }))}
+<div class="dfoot" style="border-top:1px solid var(--line);padding-top:16px"><a class="mbtn" href="#/detail/${p.id}">ย้อนกลับ</a></div></div>`;
+  }
+
+  function approved(route) {
+    const p = Store.byId(route.id) || Store.byId('p1'); const amt = p.approved != null ? p.approved : p.req; const d = Details.get(p);
+    const ref = p.m3Ref || 'M3-CAMT-2569-' + String(800 + +p.id.slice(1) * 7).padStart(4, '0'); const at = p.m3At || '14 ต.ค. 2569, 14:45 น.';
+    const sent = [['กองคลังและการเงิน', `ได้รับยอดจัดสรรงบประมาณสุทธิ ${money(amt)}`], ['หน่วยพัสดุและจัดซื้อจัดจ้าง CAMT', 'รับรายการและขอบเขตครุภัณฑ์ที่ปรับปรุง'], ['คณะกรรมการพิจารณางบประมาณ', 'บันทึกตอบรับตามมติที่ประชุม วาระที่ 4.2'], ['เจ้าของโครงการ (หน่วยงานผู้ขอ)', 'บันทึกประวัติและส่งสรุปผลทางอีเมลเรียบร้อย']];
+    return `<div class="row g8 t12" style="margin-bottom:24px"><img src="assets/crumb-list.svg" alt=""><a class="slate" href="#/home">รายการคำขอ</a><img src="assets/crumb-chevron-7.svg" alt=""><a class="slate" href="#/detail/${p.id}">${esc(p.code)}</a><img src="assets/crumb-chevron-7.svg" alt=""><b>ส่งคำตอบรับสำเร็จ</b></div>
+<div class="agrid"><div class="col g24 minw0"><div class="card2 pad30 col g12"><span class="okc">✓</span><h1 class="h1" style="font-size:26px">ส่งคำตอบรับและยืนยันการจัดสรรงบประมาณสำเร็จ</h1>
+<p class="slate">ข้อมูลโครงการและผลการอนุมัติงบประมาณถูกส่งต่อไปยังโมดูล 3 (งานแผนนำเข้า Excel จับคู่รหัส Smart Office) เรียบร้อยแล้วพร้อมส่งต่อฝ่ายที่เกี่ยวข้อง</p>
+<div class="two bord2"><div class="col g4"><span class="t12 slate">เลขที่อ้างอิงโมดูล 3</span><b>${ref}</b></div><div class="col g4"><span class="t12 slate">เวลาจัดส่ง</span><b>${at}</b></div></div></div>
+<div class="card2"><div class="ch"><b class="t16">⇄ สถานะการส่งต่อข้อมูล (ส่งต่อโมดูล 3)</b><span class="green sb">✓ สมบูรณ์ 4/4 ส่วน</span></div>
+${sent.map((x) => `<div class="sendrow"><div class="col flex1"><b>${x[0]}</b><span class="t12 slate">${x[1]}</span></div><span class="green">✓ ส่งต่อสำเร็จ</span></div>`).join('')}</div>
+<div class="row between"><button class="lnk sb" data-action="openDoc" data-v="${ref}">เปิดดูรายละเอียดเอกสารฉบับทางการในโมดูล 3 ↗</button><a class="mbtn fill" href="#/home">← กลับสู่หน้ารายการคำขอ</a></div></div>
+<div class="col g16"><div class="card2"><div class="ch"><b class="t16">สรุปโครงการ</b><span class="green t12">● อนุมัติแล้ว</span></div><div class="pad20 col g4"><span class="t12 slate">${esc(p.code)}</span><b>${esc(p.name)}${d.subtitle ? ` (${esc(d.subtitle)})` : ''}</b><span class="t12 slate">${esc(p.unitLabel)}</span></div>
+<div class="pad20 col g4" style="border-top:1px solid var(--line)"><span class="t12 slate">วงเงินอนุมัติสุทธิ</span><div><b class="big">${money(amt)}</b> <span class="slate">บาท</span></div></div></div>
+<div class="card2 pad20 col g12"><b class="t16">ขั้นตอนถัดไป (Next steps)</b>${[['กองคลังและการเงิน', `ตัดยอดงบประมาณสุทธิ ${money(amt)} บาท เข้าระบบบัญชี`], ['หน่วยพัสดุและจัดซื้อจัดจ้าง', 'ดำเนินการจัดซื้อตามรายการที่ปรับปรุง'], ['เจ้าของโครงการ', 'รับทราบผลทางอีเมล และติดตามสถานะในระบบ']].map((x, i) => `<div class="row g12" style="align-items:flex-start"><span class="num1">${i + 1}</span><div class="col"><b>${x[0]}</b><span class="t12 slate">${x[1]}</span></div></div>`).join('')}</div></div></div>`;
+  }
+  g.Pages = Object.assign(g.Pages || {}, { detail, reduced, approved, revised });
 })(typeof window !== 'undefined' ? window : globalThis);

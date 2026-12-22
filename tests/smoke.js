@@ -1,35 +1,71 @@
-/* Smoke test: loads the app modules with a stub DOM and checks that every route renders figures taken from Figma
-   and that the framework value flows through all dependent pages. */
+/* Smoke test: loads the app scripts in Node, checks the seed figures against Figma/rulings,
+   renders every page, and runs the main flows. Run: npm test */
 const fs = require('fs'); const path = require('path'); const vm = require('vm');
-const root = path.join(__dirname, '..');
-const store = {}; global.window = global; global.localStorage = { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } };
-global.location = { hash: '#/home' }; global.document = { addEventListener() {}, getElementById: () => ({}), activeElement: null };
-global.addEventListener = () => {}; global.scrollTo = () => {};
-['util', 'data', 'store', 'components', 'pages_main', 'pages_detail', 'pages_meeting', 'pages_review', 'actions'].forEach((f) => vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f }));
-let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } else console.log('ok  ', m); };
-Store.init();
-const render = (name, id) => C.shell({ name }, Pages[name]({ id }));
-const has = (h, ...xs) => xs.every((x) => h.includes(x));
-let h = render('home');
-ok(has(h, '10,000,000.00', '12,000,000.00', '2,000,000.00 บาท (120.00%)', '4,300,000.00', '43.00%', 'มี 2 รายการที่ต้องดำเนินการทันที', 'Server Room Cooling', 'REQ-2570-CAMT-001'), 'Home matches Figma figures');
-h = render('detail', 'p2');
-ok(has(h, 'REQ-2569-CAMT-014', '850,000.00 บาท', '8.50%', '830,000.00 บาท', '-20,000.00 บาท (-2.35%)', 'ผศ.ดร. นฤดล ศิลปากร', 'ส่งคำตอบรับ'), 'Detail matches Figma (draft total 830,000 / -2.35%)');
-h = render('reduced');
-ok(has(h, '1,200,000.00', '900,000.00', 'ผศ.ดร. นิ้งโหน่ง โหน่งนิ้ง', 'Workstation', 'ภาพรวมทุกรายการ'), 'Reduced page');
-h = render('approved'); ok(has(h, 'M3-CAMT-2569-0842', '900,000.00', 'กองคลังและการเงิน'), 'Approved page');
-h = render('meeting'); ok(has(h, 'สรุปแล้ว 2/32', 'ยังไม่สรุป', '29'), 'Meeting outcomes 2/32 (Figma)');
-h = render('draft'); ok(has(h, '10.82', '10.40', '9.60'), 'Draft sets 10.82 / 10.40 / 9.60');
-ok(Math.abs(Store.draftTotal() - 10820000) < 1, 'draft total = 10.82M');
-// real-time framework edit
-Actions.openModal({ dataset: { modal: 'framework' } }); Actions.fwValue({}, '9000000'); Actions.fwReason({}, 'ทดสอบ'); Actions.saveFramework();
-ok(Store.get().framework === 9000000, 'framework saved');
-ok(has(render('home'), '9,000,000.00', '3,000,000.00 บาท (133.33%)'), 'Home reflects new framework in real time');
-ok(has(render('meeting'), '9,000,000.00'), 'Meeting reflects new framework');
-ok(has(render('draft'), '9.00', '1.82'), 'Draft gap reflects new framework');
-// classify state / bulk
-ok(has(render('classify'), 'เลือกแล้ว 2 รายการ', 'นำเข้าพิจารณาในประชุม (2)'), 'Classify bulk bar (2 selected)');
-Actions.clearSel(); ok(!render('classify').includes('เลือกแล้ว'), 'Classify bulk bar hidden when none selected');
-// outcomes
-const before = Store.outcomes().settled; Actions.pDecide({ dataset: { id: 'q4', v: 'approve' } }); ok(Store.outcomes().settled >= before, 'Approving a pending item counts as settled');
-['notifications', 'action', 'pending', 'draftList', 'completeness', 'ai'].forEach((n) => ok(render(n).length > 500, 'route renders: ' + n));
-if (fail) { console.log(fail + ' failed'); process.exit(1); } console.log('all passed');
+const ctx = { console, setTimeout, clearTimeout, location: { hash: '#/home', href: 'http://x/#/home' }, URL: {}, navigator: {} };
+ctx.window = ctx; ctx.globalThis = ctx; vm.createContext(ctx);
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const files = [...html.matchAll(/<script src="(js\/[^"]+)"/g)].map((m) => m[1]).filter((f) => f !== 'js/main.js');
+files.forEach((f) => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
+const { Store, Pages, Actions, C } = ctx;
+let fails = 0; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails++; };
+Store.init(); Store.reset();
+const t = Store.totals(); const c = Store.counts();
+console.log('Seed figures');
+ok(Store.get().projects.length === 32, '32 requests');
+ok(t.requested === 12000000, 'requested 12,000,000.00');
+ok(t.approved === 5070000, 'approved so far 5,070,000.00 (4,300,000.00 + 2 extra reduced samples)');
+ok(t.over === 2000000 && t.overPct.toFixed(2) === '120.00', 'over framework 2,000,000.00 (120.00%)');
+ok(t.usedPct.toFixed(2) === '50.70', 'used 50.70%');
+ok(c.returned === 1 && c.reduced === 3 && c.hold === 1, 'returned 1 / reduced 3 / hold 1');
+ok(Store.actionItems().length === 4, 'action required = 4 (1 returned + 3 reduced)');
+ok(Store.unitRows().filter((u) => u.state !== 'missing').length === 15, 'units sent 15/18');
+ok(new Set(Store.get().projects.map((p) => p.code)).size === 32 && Store.get().projects.every((p) => /^REQ-2569-CAMT-\d{3}$/.test(p.code)), 'unique REQ-2569 codes');
+ok(Store.get().projects.every((p) => { const d = ctx.Details.get(p); return d.lines.reduce((a, l) => a + l.total, 0) === p.req; }), 'line items add up to every request');
+ok(Store.get().draft.sets.length === 3, 'draft sets = 3');
+
+console.log('Render every page');
+const routes = [{ name: 'home' }, { name: 'classify' }, { name: 'action' }, { name: 'notifications' }, { name: 'completeness' }, { name: 'ai' }, { name: 'meeting' }, { name: 'pending' }, { name: 'draft' }, { name: 'draftList', cat: 'all' }, { name: 'detail', id: 'p2' }, { name: 'detail', id: 'p14' }, { name: 'reduced', id: 'p1' }, { name: 'approved', id: 'p6' }];
+routes.forEach((r) => { let h = ''; try { ctx.__route = r; h = C.shell(r, Pages[r.name](r)); } catch (e) { console.log(e); } ok(h.length > 2000 && !/undefined|NaN/.test(h.replace(/javascript:void 0/g, '')), 'render ' + r.name + (r.id ? '/' + r.id : '')); });
+
+console.log('Flows');
+const el = (d) => ({ dataset: d });
+Actions.openModal(el({ modal: 'framework' })); Store.get().ui.modal.val = '10,500,000.00'; Actions.fwReason(null, 'มติที่ประชุม'); Actions.saveFramework();
+ok(Store.get().framework === 10500000 && Store.totals().over === 1500000, 'edit framework updates totals');
+Actions.openModal(el({ modal: 'returnM1' })); const m = Store.get().ui.modal;
+ok(m.selIds.length === 2 && m.unitIds.length > 2 && m.msg.includes('Server Room Cooling'), 'return-M1 modal: unit scope + prefilled message');
+Actions.m1Scope(el({ v: 'sel' })); Actions.sendM1();
+ok(Store.byId('p1').status === 'returned' && Store.byId('p4').status === 'returned', 'send M1 marks returned');
+Actions.adjStep(el({ id: 'p2', i: '1', v: '-1' })); Actions.adjStep(el({ id: 'p2', i: '1', v: '-1' })); Actions.reduceFromDetail(el({ id: 'p2' }));
+ok(Store.byId('p2').status === 'reduced' && Store.byId('p2').approved === 835000, 'draft line −10% → reduced 835,000.00');
+Actions.confirmReduced(el({ id: 'p2' })); ok(Store.byId('p2').status === 'approved', 'confirm reduced → approved');
+Actions.setType1(el({ id: 'p4' }), 'F'); ok(Store.unclassified().length === 0, 'classify Server Room as Fixed');
+Store.get().selected = ['p7']; Actions.pickCat(el({ mode: 'assign', cat: '1', sub: 'งบลงทุน' })); ok(Store.byId('p7').cat === '1', 'bulk category assign');
+Actions.draftPct(el({ cat: '2', v: '-5' })); ok(Store.get().draft.pct['2'] === -5, 'draft % step');
+Store.reset();
+Actions.adjMode(el({ id: 'p2', i: '0', v: 'บาท' })); Actions.adjInput(el({ id: 'p2', i: '0' }), '25,000');
+ok(Store.byId('p2').adj[0].v === 25000, 'type increase (บาท)');
+Actions.adjInput(el({ id: 'p2', i: '0' }), '-25,000'); ok(Store.byId('p2').adj[0].v === -25000, 'type decrease (บาท)');
+Actions.adjInput(el({ id: 'p2', i: '0' }), '-9999999'); ok(Store.byId('p2').adj[0].v === -600000, 'decrease capped at line total');
+ok(Pages.detail({ name: 'detail', id: 'p5' }).includes('decPick') && !Pages.detail({ name: 'detail', id: 'p6' }).includes('decPick'), 'decision shown only for undecided requests');
+Actions.decPick(el({ id: 'p2', v: 'accept' })); Actions.decSubmit(el({ id: 'p2', amt: '850000' }));
+ok(Store.byId('p2').status === 'approved' && Store.byId('p2').approved === 850000, 'decision: approve');
+Actions.decPick(el({ id: 'p7', v: 'cannot' })); Actions.decSet(el({ id: 'p7', k: 'action', v: 'hold' })); Actions.decSubmit(el({ id: 'p7', amt: '780000' }));
+ok(Store.byId('p7').status === 'pending' && Store.get().ui.dec.p7.err, 'decision: cannot requires a reason') ;
+Actions.decReason(el({ id: 'p7' }), 'งบไม่พอ'); Actions.decSubmit(el({ id: 'p7', amt: '780000' }));
+ok(Store.byId('p7').status === 'hold' && Store.byId('p7').unitCannot.reason === 'งบไม่พอ', 'decision: cannot → hold with reason');
+Store.reset();
+ok(Pages.revised({ name: 'revised', id: 'p10' }).includes('640,000.00') && Pages.revised({ name: 'revised', id: 'p10' }).includes('decPick') && Pages.home().includes('หน่วยงานแก้ไขแล้ว'), 'seeded revision (Motion Capture) 640,000.00 → 480,000.00 with decision');
+Actions.simResubmit(el({ id: 'p5' })); const q5 = Store.byId('p5');
+ok(q5.status === 'pending' && q5.req === 418500 && q5.revision.before.reduce((a, l) => a + l.total, 0) === 450000, 'simulated resubmission: 450,000.00 → 418,500.00 (largest line −10%)');
+ok(Pages.revised({ name: 'revised', id: 'p5' }).includes('ก่อนแก้') && Pages.revised({ name: 'revised', id: 'p5' }).includes('decPick'), 'revised page shows before/after table + decision');
+Store.reset();
+ok(!Pages.revised({ name: 'revised', id: 'p10' }).includes('openAgain') && !Pages.detail({ name: 'detail', id: 'p10' }).includes('openAgain'), 'no separate ส่งกลับอีกรอบ button (use ตีกลับ in Your Decision)');
+Actions.openAgain(el({ id: 'p10' })); ok(C.shell({ name: 'detail', id: 'p10' }, '').includes('againNote'), 'again modal renders with per-line notes');
+Actions.adjMode(el({ id: 'p10', i: '0', v: 'บาท' })); Actions.adjInput(el({ id: 'p10', i: '0' }), '-80000');
+Actions.sendM1Again(); ok(Store.byId('p10').status === 'pending' && Store.get().ui.modal.err, 'needs a note or message');
+Actions.againNote(el({ i: '0' }), 'ลดกล้องเหลือ 6 ตัว'); Actions.sendM1Again();
+const q10 = Store.byId('p10'); ok(q10.status === 'returned' && q10.m1Round === 2 && q10.m1Targets[0] === 240000 && q10.m1Notes[0] === 'ลดกล้องเหลือ 6 ตัว' && !q10.revision, 'returned again with target 240,000.00 + note');
+ok(Pages.detail({ name: 'detail', id: 'p10' }).includes('ลดกล้องเหลือ 6 ตัว'), 'detail shows the note sent');
+Actions.simResubmit(el({ id: 'p10' })); ok(Store.byId('p10').req === 400000 && Store.byId('p10').revision.before[0].total === 320000, 'unit resubmits round 2: 480,000.00 → 400,000.00');
+Store.reset();
+console.log(fails ? `\n${fails} failed` : '\nall passed'); process.exit(fails ? 1 : 0);
