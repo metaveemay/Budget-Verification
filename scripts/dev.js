@@ -17,10 +17,14 @@ const types = {
 };
 
 http.createServer((req, res) => {
-  let urlPath = decodeURIComponent(req.url.split('?')[0]);
+  let urlPath;
+  try { urlPath = decodeURIComponent(req.url.split('?')[0]); } catch (e) { res.writeHead(400).end('Bad request'); return; }
   if (urlPath.endsWith('/')) urlPath += 'index.html';
   const file = path.join(root, urlPath);
   if (!file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
+  // serve only the app itself: no dotfiles (.git, .env), no node_modules/scripts/tests
+  const rel = path.relative(root, file).split(path.sep);
+  if (rel.some((seg) => seg.startsWith('.')) || !(rel.length === 1 ? rel[0] === 'index.html' : ['js', 'css', 'assets'].includes(rel[0]))) { res.writeHead(404).end('Not found'); return; }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404).end('Not found'); return; }
     res.writeHead(200, {
@@ -29,4 +33,4 @@ http.createServer((req, res) => {
     });
     res.end(data);
   });
-}).listen(port, () => console.log(`Dev server: http://localhost:${port}`));
+}).listen(port, '127.0.0.1', () => console.log(`Dev server: http://localhost:${port}`));
